@@ -108,7 +108,6 @@
       margin-bottom: 18px;
     }
 
-    /* กล่องสุ่ม & โชว์ภาพหลังเปิดกล่อง */
     .box-stage {
       background: rgba(0, 0, 0, 0.28);
       border: 1px solid var(--border);
@@ -147,8 +146,8 @@
 
     .revealed-img {
       display: none;
-      width: 176px;
-      height: 176px;
+      width: 196px;
+      height: 196px;
       margin: 0 auto 12px;
       border-radius: 20px;
       object-fit: cover;
@@ -169,10 +168,11 @@
     }
 
     .stage-desc {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.5;
       margin-bottom: 12px;
+      word-break: break-word;
     }
 
     .btn-open-box {
@@ -285,6 +285,10 @@
       font-size: 18px;
       font-weight: 700;
       cursor: pointer;
+    }
+
+    .qty-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
     }
 
     .qty-num {
@@ -479,7 +483,11 @@
   <script>
     const CONTRACT_ADDRESS = "0x6D6B3C8884174eb19afE7Da4396d8333a7C4552F";
     const METADATA_CID = "bafybeichpe33rwox4dm65simjz5jej65b5pow6yb3iwpobmyxam7mn65ka";
-    const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
+    const GATEWAYS = [
+      "https://dweb.link/ipfs/",
+      "https://ipfs.io/ipfs/",
+      "https://cloudflare-ipfs.com/ipfs/"
+    ];
     const BSC_CHAIN_ID_HEX = "0x38";
     const DEFAULT_PRICE_WEI = 500000000000000n;
     const MAX_SUPPLY = 200;
@@ -519,12 +527,48 @@
     const openseaItemLink = document.getElementById("openseaItemLink");
     const presetBtns = document.querySelectorAll(".preset-btn");
 
-    function toHttpUrl(uri) {
-      if (!uri) return "";
-      if (uri.startsWith("ipfs://")) {
-        return IPFS_GATEWAY + uri.replace("ipfs://", "").replace(/^ipfs\//, "");
+    function toGatewayUrls(uriOrPath) {
+      if (!uriOrPath) return [];
+      const cleaned = uriOrPath.startsWith("ipfs://")
+        ? uriOrPath.replace("ipfs://", "").replace(/^ipfs\//, "")
+        : uriOrPath;
+      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+        return [cleaned];
       }
-      return uri;
+      return GATEWAYS.map((gw) => `${gw}${cleaned}`);
+    }
+
+    async function fetchJsonWithFallback(urls) {
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const text = await res.text();
+          return JSON.parse(text);
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function tryLoadImageElement(urls) {
+      return new Promise((resolve) => {
+        if (!urls.length) return resolve(false);
+        let idx = 0;
+        function attempt() {
+          if (idx >= urls.length) return resolve(false);
+          const candidateUrl = urls[idx++];
+          const probe = new Image();
+          probe.onload = () => {
+            revealedImg.src = candidateUrl;
+            revealedImg.style.display = "block";
+            mysteryBoxIcon.style.display = "none";
+            resolve(true);
+          };
+          probe.onerror = attempt;
+          probe.src = candidateUrl;
+        }
+        attempt();
+      });
     }
 
     function setStatus(msg, type = "") {
@@ -582,34 +626,43 @@
       openBoxBtn.textContent = "กำลังเปิดกล่อง...";
       mysteryBoxIcon.classList.add("shaking");
       stageTitle.textContent = `กำลังเปิดกล่อง #${targetId}...`;
-      stageDesc.textContent = "รอสักครู่ กำลังสุ่มเปิดภาพจากคอลเลกชัน";
+      stageDesc.textContent = "รอสักครู่ กำลังดึงภาพจาก IPFS";
 
       await new Promise((resolve) => setTimeout(resolve, 1500));
-
       mysteryBoxIcon.classList.remove("shaking");
 
-      try {
-        const metaUrl = `${IPFS_GATEWAY}${METADATA_CID}/${targetId}.json`;
-        const res = await fetch(metaUrl);
-        if (!res.ok) {
-          throw new Error("ไม่พบไฟล์ Metadata ใน IPFS");
-        }
-        const meta = await res.json();
-        const imgUrl = toHttpUrl(meta.image || meta.image_url || "");
+      const metaUrls = [
+        ...toGatewayUrls(`${METADATA_CID}/${targetId}.json`),
+        ...toGatewayUrls(`${METADATA_CID}/${targetId}`)
+      ];
+      const meta = await fetchJsonWithFallback(metaUrls);
 
-        mysteryBoxIcon.style.display = "none";
-        if (imgUrl) {
-          revealedImg.src = imgUrl;
-          revealedImg.style.display = "block";
-        }
-        stageTitle.textContent = meta.name || `Pastel Cosmos #${targetId}`;
-        stageDesc.textContent = meta.description || "เปิดกล่องสำเร็จแล้ว!";
+      let imgLoaded = false;
+      if (meta) {
+        const rawImg = meta.image || meta.image_url || meta.animation_url || "";
+        imgLoaded = await tryLoadImageElement(toGatewayUrls(rawImg));
+      }
+
+      if (!imgLoaded) {
+        const directImgUrls = [
+          ...toGatewayUrls(`${METADATA_CID}/${targetId}.png`),
+          ...toGatewayUrls(`${METADATA_CID}/${targetId}.jpg`),
+          ...toGatewayUrls(`${METADATA_CID}/${targetId}.webp`),
+          ...toGatewayUrls(`${METADATA_CID}/${targetId}`)
+        ];
+        imgLoaded = await tryLoadImageElement(directImgUrls);
+      }
+
+      if (imgLoaded) {
+        stageTitle.textContent = (meta && meta.name) ? meta.name : `Pastel Cosmos #${targetId}`;
+        stageDesc.textContent = (meta && meta.description) ? meta.description : "เปิดกล่องสำเร็จแล้ว!";
         openBoxBtn.style.display = "none";
-      } catch (_) {
+      } else {
         mysteryBoxIcon.textContent = "🌟";
         stageTitle.textContent = `เปิดกล่อง #${targetId} สำเร็จแล้ว!`;
-        stageDesc.textContent = "กดลิงก์ด้านล่างเพื่อดูชิ้นงานบน OpenSea ได้เลย";
-        openBoxBtn.style.display = "none";
+        stageDesc.textContent = `ไม่พบไฟล์รูป/JSON ใน CID ${METADATA_CID} สำหรับ #${targetId} (ตรวจไฟล์ใน IPFS หรือกดลิงก์ OpenSea ด้านล่าง)`;
+        openBoxBtn.textContent = "🔄 ลองโหลดภาพอีกครั้ง";
+        openBoxBtn.disabled = false;
       }
     }
 
