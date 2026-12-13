@@ -117,26 +117,23 @@
       text-align: center;
     }
 
-    .stage-img {
-      width: 176px;
-      height: 176px;
+    .box-visual {
+      width: 148px;
+      height: 148px;
       margin: 0 auto 12px;
-      border-radius: 20px;
-      object-fit: cover;
-      background: rgba(255, 255, 255, 0.06);
-      border: 2px solid rgba(255, 255, 255, 0.18);
-      display: block;
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(255, 156, 227, 0.22), rgba(184, 164, 255, 0.22), rgba(142, 245, 216, 0.2));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 62px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
       transition: transform 0.25s ease;
     }
 
-    .stage-img.shaking {
+    .box-visual.shaking {
       animation: boxShake 0.32s infinite ease-in-out;
-    }
-
-    .stage-img.revealed {
-      border-color: rgba(142, 245, 216, 0.6);
-      box-shadow: 0 14px 36px rgba(142, 245, 216, 0.18);
-      animation: popIn 0.38s ease;
     }
 
     @keyframes boxShake {
@@ -145,6 +142,18 @@
       50% { transform: rotate(7deg) scale(1.08); }
       75% { transform: rotate(-5deg) scale(1.05); }
       100% { transform: rotate(0deg) scale(1); }
+    }
+
+    .stage-img {
+      display: none;
+      width: 196px;
+      height: 196px;
+      margin: 0 auto 12px;
+      border-radius: 20px;
+      object-fit: cover;
+      border: 2px solid rgba(142, 245, 216, 0.6);
+      box-shadow: 0 14px 36px rgba(142, 245, 216, 0.18);
+      animation: popIn 0.38s ease;
     }
 
     @keyframes popIn {
@@ -408,7 +417,8 @@
     <p class="subtitle">กด Mint แล้วรับกล่องสุ่ม กดเปิดกล่องเล่นจบแล้วโชว์ภาพชิ้นงานทันที (0.0005 BNB / ชิ้น)</p>
 
     <div class="box-stage">
-      <img class="stage-img" id="stageImg" alt="Pastel Cosmos Box / NFT" />
+      <div class="box-visual" id="boxVisual">🎁</div>
+      <img class="stage-img" id="stageImg" alt="Pastel Cosmos NFT" />
       <div class="stage-title" id="stageTitle">กล่องสุ่ม Pastel Cosmos</div>
       <div class="stage-desc" id="stageDesc">กด Mint เพื่อรับกล่องสุ่ม แล้วกดเปิดกล่องเพื่อดูภาพ</div>
       <button class="btn-open-box" id="openBoxBtn" type="button">✨ เปิดกล่องสุ่มเลย</button>
@@ -472,7 +482,6 @@
 
   <script>
     const CONTRACT_ADDRESS = "0x6D6B3C8884174eb19afE7Da4396d8333a7C4552F";
-    const UNREVEALED_CID = "QmVUCm78jXxGVN3vbxbem4pDFmqn1UXEuNi2qeAhnUQ3FQ";
     const REVEALED_CID = "bafybeichpe33rwox4dm65simjz5jej65b5pow6yb3iwpobmyxam7mn65ka";
     const GATEWAYS = [
       "https://dweb.link/ipfs/",
@@ -501,6 +510,7 @@
     let mintedTokenIds = [];
 
     const livePill = document.getElementById("livePill");
+    const boxVisual = document.getElementById("boxVisual");
     const stageImg = document.getElementById("stageImg");
     const stageTitle = document.getElementById("stageTitle");
     const stageDesc = document.getElementById("stageDesc");
@@ -540,7 +550,7 @@
       return null;
     }
 
-    function tryLoadImage(urls, markRevealed = false) {
+    function tryLoadImage(urls) {
       return new Promise((resolve) => {
         if (!urls.length) return resolve(false);
         let idx = 0;
@@ -550,7 +560,8 @@
           const probe = new Image();
           probe.onload = () => {
             stageImg.src = candidateUrl;
-            stageImg.classList.toggle("revealed", markRevealed);
+            stageImg.style.display = "block";
+            boxVisual.style.display = "none";
             resolve(true);
           };
           probe.onerror = attempt;
@@ -558,23 +569,6 @@
         }
         attempt();
       });
-    }
-
-    async function loadUnrevealedBoxImage() {
-      const meta = await fetchJsonWithFallback([
-        ...toGatewayUrls(UNREVEALED_CID),
-        ...toGatewayUrls(`${UNREVEALED_CID}/1.json`),
-        ...toGatewayUrls(`${UNREVEALED_CID}/1`)
-      ]);
-      if (meta && (meta.image || meta.image_url)) {
-        const ok = await tryLoadImage(toGatewayUrls(meta.image || meta.image_url), false);
-        if (ok) return;
-      }
-      await tryLoadImage([
-        ...toGatewayUrls(UNREVEALED_CID),
-        ...toGatewayUrls(`${UNREVEALED_CID}.png`),
-        ...toGatewayUrls(`${UNREVEALED_CID}.jpg`)
-      ], false);
     }
 
     function setStatus(msg, type = "") {
@@ -611,10 +605,13 @@
       }
     }
 
-    async function showMysteryBoxReady(tokenIds) {
+    function showMysteryBoxReady(tokenIds) {
       mintedTokenIds = tokenIds;
-      stageImg.classList.remove("shaking", "revealed");
-      await loadUnrevealedBoxImage();
+      stageImg.style.display = "none";
+      stageImg.removeAttribute("src");
+      boxVisual.style.display = "flex";
+      boxVisual.classList.remove("shaking");
+      boxVisual.textContent = "🎁";
       stageTitle.textContent = `ได้รับกล่องสุ่ม #${tokenIds.join(", #")}`;
       stageDesc.textContent = "กดปุ่มด้านล่างเพื่อเปิดกล่องและดูภาพทันที";
       openBoxBtn.disabled = false;
@@ -628,12 +625,15 @@
 
       openBoxBtn.disabled = true;
       openBoxBtn.textContent = "กำลังเปิดกล่อง...";
-      stageImg.classList.add("shaking");
+      boxVisual.style.display = "flex";
+      stageImg.style.display = "none";
+      boxVisual.textContent = "🎁";
+      boxVisual.classList.add("shaking");
       stageTitle.textContent = `กำลังเปิดกล่อง #${targetId}...`;
       stageDesc.textContent = "รอสักครู่ กำลังดึงภาพจากคอลเลกชัน";
 
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      stageImg.classList.remove("shaking");
+      boxVisual.classList.remove("shaking");
 
       const metaUrls = [
         ...toGatewayUrls(`${REVEALED_CID}/${targetId}.json`),
@@ -644,7 +644,7 @@
       let imgLoaded = false;
       if (meta) {
         const rawImg = meta.image || meta.image_url || meta.animation_url || "";
-        imgLoaded = await tryLoadImage(toGatewayUrls(rawImg), true);
+        imgLoaded = await tryLoadImage(toGatewayUrls(rawImg));
       }
 
       if (!imgLoaded) {
@@ -654,7 +654,7 @@
           ...toGatewayUrls(`${REVEALED_CID}/${targetId}.webp`),
           ...toGatewayUrls(`${REVEALED_CID}/${targetId}`)
         ];
-        imgLoaded = await tryLoadImage(directImgUrls, true);
+        imgLoaded = await tryLoadImage(directImgUrls);
       }
 
       if (imgLoaded) {
@@ -662,6 +662,7 @@
         stageDesc.textContent = (meta && meta.description) ? meta.description : "เปิดกล่องสำเร็จแล้ว!";
         openBoxBtn.style.display = "none";
       } else {
+        boxVisual.textContent = "🌟";
         stageTitle.textContent = `เปิดกล่อง #${targetId} สำเร็จแล้ว!`;
         stageDesc.textContent = `ยังไม่พบไฟล์รูปของ #${targetId} ใน CID ${REVEALED_CID} (กดลิงก์ OpenSea ด้านล่างเพื่อเช็กชิ้นงาน)`;
         openBoxBtn.textContent = "🔄 ลองโหลดภาพอีกครั้ง";
@@ -778,10 +779,10 @@
           for (let i = startId; i <= endId; i++) ids.push(i);
 
           openseaItemLink.href = `https://opensea.io/assets/bsc/${CONTRACT_ADDRESS}/${endId}`;
-          await showMysteryBoxReady(ids);
+          showMysteryBoxReady(ids);
         } else {
           openseaItemLink.href = "https://opensea.io/collection/pastel-cosmos";
-          await showMysteryBoxReady([1]);
+          showMysteryBoxReady([1]);
         }
 
         resultBox.style.display = "block";
@@ -820,7 +821,6 @@
 
     updateCostDisplay();
     refreshContractInfo();
-    loadUnrevealedBoxImage();
   </script>
 </body>
 </html>
