@@ -505,4 +505,470 @@
       <div class="box-visual" id="boxVisual">🎁</div>
       <div class="stage-title" id="stageTitle">กล่องสุ่ม Pastel Cosmos</div>
       <div class="stage-desc" id="stageDesc">กด Mint เพื่อรับกล่องสุ่ม แล้วกดเปิดกล่องเพื่อดูภาพ</div>
-      <button class="btn-open-box" id="openBoxBtn"
+      <button class="btn-open-box" id="openBoxBtn" type="button">✨ เปิดกล่องสุ่มเลย</button>
+    </div>
+
+    <div class="progress-box">
+      <div class="progress-header">
+        <span>จำนวนที่ Mint ไปแล้ว</span>
+        <strong id="supplyText">— / 200</strong>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" id="supplyBar"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">ราคาต่อชิ้น</div>
+        <div class="stat-value" id="priceText">0.0005 BNB</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">จำนวนรวมคอลเลกชัน</div>
+        <div class="stat-value">200 ชิ้น</div>
+      </div>
+    </div>
+
+    <div class="qty-box">
+      <div class="qty-top">
+        <span style="font-size: 14px; font-weight: 600;">เลือกจำนวน (Quantity)</span>
+        <div class="qty-controls">
+          <button class="qty-btn" id="decBtn" type="button">−</button>
+          <span class="qty-num" id="qtyText">1</span>
+          <button class="qty-btn" id="incBtn" type="button">+</button>
+        </div>
+      </div>
+      <div class="preset-row">
+        <button class="preset-btn active" data-qty="1" type="button">1 ชิ้น</button>
+        <button class="preset-btn" data-qty="2" type="button">2 ชิ้น</button>
+        <button class="preset-btn" data-qty="5" type="button">5 ชิ้น</button>
+      </div>
+    </div>
+
+    <div class="total-line">
+      <span>ยอดรวมที่ต้องชำระ</span>
+      <strong id="totalText">0.0005 BNB</strong>
+    </div>
+
+    <button class="btn btn-connect" id="connectBtn" type="button">เชื่อมต่อกระเป๋า (Connect Wallet)</button>
+    <button class="btn btn-mint" id="mintBtn" type="button" disabled>Mint Pastel Cosmos</button>
+
+    <div class="status" id="statusText">พร้อมเชื่อมต่อกระเป๋าบนเครือข่าย BNB Smart Chain</div>
+    <div class="result-link" id="resultBox">
+      ดูไอเทมบน OpenSea: <a id="openseaItemLink" href="https://opensea.io/collection/pastel-cosmos" target="_blank" rel="noopener">เปิดดูบน OpenSea ↗</a>
+    </div>
+
+    <div class="links">
+      <a href="https://bscscan.com/address/0x6D6B3C8884174eb19afE7Da4396d8333a7C4552F" target="_blank" rel="noopener">ดูสัญญาบน BscScan ↗</a>
+      <a href="https://opensea.io/collection/pastel-cosmos" target="_blank" rel="noopener">หน้าคอลเลกชัน OpenSea ↗</a>
+    </div>
+  </div>
+
+  <!-- Popup โชว์ภาพหลังเปิดกล่อง -->
+  <div class="popup-backdrop" id="revealPopup" aria-hidden="true">
+    <div class="popup-card">
+      <button class="popup-close" id="closePopupBtn" type="button" aria-label="ปิดหน้าต่าง">×</button>
+      <img class="popup-img" id="popupImg" alt="Pastel Cosmos Revealed NFT" />
+      <div class="popup-title" id="popupTitle">Pastel Cosmos</div>
+      <div class="popup-desc" id="popupDesc">เปิดกล่องสำเร็จแล้ว!</div>
+      <div class="popup-actions">
+        <button class="popup-btn-secondary" id="popupOkBtn" type="button">ปิดหน้าต่าง</button>
+        <a class="popup-btn-primary" id="popupOpenseaBtn" href="https://opensea.io/collection/pastel-cosmos" target="_blank" rel="noopener">ดูบน OpenSea ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONTRACT_ADDRESS = "0x6D6B3C8884174eb19afE7Da4396d8333a7C4552F";
+    const REVEALED_CID = "bafybeichpe33rwox4dm65simjz5jej65b5pow6yb3iwpobmyxam7mn65ka";
+    const GATEWAYS = [
+      "https://dweb.link/ipfs/",
+      "https://ipfs.io/ipfs/",
+      "https://cloudflare-ipfs.com/ipfs/",
+      "https://4everland.io/ipfs/",
+      "https://w3s.link/ipfs/"
+    ];
+    const BSC_CHAIN_ID_HEX = "0x38";
+    const DEFAULT_PRICE_WEI = 500000000000000n;
+    const MAX_SUPPLY = 200;
+    const MAX_PER_TX = 10;
+    const MINT_FUNCTION_NAME = "mint";
+
+    const ABI = [
+      `function ${MINT_FUNCTION_NAME}(uint256 quantity) external payable`,
+      "function mintPrice() external view returns (uint256)",
+      "function totalSupply() external view returns (uint256)",
+      "function publicMintEnabled() external view returns (bool)"
+    ];
+
+    let provider = null;
+    let signer = null;
+    let contract = null;
+    let quantity = 1;
+    let unitPriceWei = DEFAULT_PRICE_WEI;
+    let isMintOpen = true;
+    let mintedTokenIds = [];
+
+    const livePill = document.getElementById("livePill");
+    const boxVisual = document.getElementById("boxVisual");
+    const stageTitle = document.getElementById("stageTitle");
+    const stageDesc = document.getElementById("stageDesc");
+    const openBoxBtn = document.getElementById("openBoxBtn");
+    const supplyText = document.getElementById("supplyText");
+    const supplyBar = document.getElementById("supplyBar");
+    const priceText = document.getElementById("priceText");
+    const qtyText = document.getElementById("qtyText");
+    const totalText = document.getElementById("totalText");
+    const connectBtn = document.getElementById("connectBtn");
+    const mintBtn = document.getElementById("mintBtn");
+    const statusText = document.getElementById("statusText");
+    const resultBox = document.getElementById("resultBox");
+    const openseaItemLink = document.getElementById("openseaItemLink");
+    const presetBtns = document.querySelectorAll(".preset-btn");
+
+    const revealPopup = document.getElementById("revealPopup");
+    const closePopupBtn = document.getElementById("closePopupBtn");
+    const popupOkBtn = document.getElementById("popupOkBtn");
+    const popupImg = document.getElementById("popupImg");
+    const popupTitle = document.getElementById("popupTitle");
+    const popupDesc = document.getElementById("popupDesc");
+    const popupOpenseaBtn = document.getElementById("popupOpenseaBtn");
+
+    function openPopup({ title, desc, imgSrc, openseaUrl }) {
+      popupTitle.textContent = title || "Pastel Cosmos";
+      popupDesc.textContent = desc || "เปิดกล่องสำเร็จแล้ว!";
+      popupOpenseaBtn.href = openseaUrl || "https://opensea.io/collection/pastel-cosmos";
+      if (imgSrc) {
+        popupImg.src = imgSrc;
+        popupImg.style.display = "block";
+      } else {
+        popupImg.removeAttribute("src");
+        popupImg.style.display = "none";
+      }
+      revealPopup.classList.add("show");
+      revealPopup.setAttribute("aria-hidden", "false");
+    }
+
+    function closePopup() {
+      revealPopup.classList.remove("show");
+      revealPopup.setAttribute("aria-hidden", "true");
+    }
+
+    function toGatewayUrls(uriOrPath) {
+      if (!uriOrPath) return [];
+      const cleaned = uriOrPath.startsWith("ipfs://")
+        ? uriOrPath.replace("ipfs://", "").replace(/^ipfs\//, "")
+        : uriOrPath;
+      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+        return [cleaned];
+      }
+      return GATEWAYS.map((gw) => `${gw}${cleaned}`);
+    }
+
+    async function fetchJsonWithFallback(urls) {
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const text = await res.text();
+          return JSON.parse(text);
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function findWorkingImageUrl(urls) {
+      return new Promise((resolve) => {
+        if (!urls.length) return resolve("");
+        let idx = 0;
+        let settled = false;
+
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(urls[0] || "");
+          }
+        }, 7000);
+
+        function attempt() {
+          if (settled) return;
+          if (idx >= urls.length) {
+            settled = true;
+            clearTimeout(timer);
+            resolve("");
+            return;
+          }
+          const candidateUrl = urls[idx++];
+          const probe = new Image();
+          probe.onload = () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(candidateUrl);
+            }
+          };
+          probe.onerror = attempt;
+          probe.src = candidateUrl;
+        }
+        attempt();
+      });
+    }
+
+    function setStatus(msg, type = "") {
+      statusText.textContent = msg;
+      statusText.className = "status " + type;
+    }
+
+    function syncPresetButtons() {
+      presetBtns.forEach((btn) => {
+        const val = Number(btn.dataset.qty);
+        btn.classList.toggle("active", val === quantity);
+      });
+    }
+
+    function updateCostDisplay() {
+      qtyText.textContent = quantity;
+      const totalWei = unitPriceWei * BigInt(quantity);
+      priceText.textContent = `${ethers.formatEther(unitPriceWei)} BNB`;
+      totalText.textContent = `${ethers.formatEther(totalWei)} BNB`;
+      syncPresetButtons();
+    }
+
+    function updateSaleBadge(enabled) {
+      isMintOpen = Boolean(enabled);
+      if (isMintOpen) {
+        livePill.textContent = "● OPEN";
+        livePill.className = "pill";
+      } else {
+        livePill.textContent = "● PAUSED";
+        livePill.className = "pill paused";
+      }
+      if (signer) {
+        mintBtn.disabled = !isMintOpen;
+      }
+    }
+
+    function showMysteryBoxReady(tokenIds) {
+      mintedTokenIds = tokenIds;
+      boxVisual.classList.remove("shaking");
+      boxVisual.textContent = "🎁";
+      stageTitle.textContent = `ได้รับกล่องสุ่ม #${tokenIds.join(", #")}`;
+      stageDesc.textContent = "กดปุ่มด้านล่างเพื่อเปิดกล่องและโชว์ภาพแบบ Popup";
+      openBoxBtn.disabled = false;
+      openBoxBtn.textContent = "✨ เปิดกล่องสุ่มเลย";
+      openBoxBtn.style.display = "block";
+    }
+
+    async function playOpenBoxAndShowPopup() {
+      if (!mintedTokenIds.length) return;
+      const targetId = mintedTokenIds[0];
+      const itemOpenseaUrl = `https://opensea.io/assets/bsc/${CONTRACT_ADDRESS}/${targetId}`;
+
+      openBoxBtn.disabled = true;
+      openBoxBtn.textContent = "กำลังเปิดกล่อง...";
+      boxVisual.textContent = "🎁";
+      boxVisual.classList.add("shaking");
+      stageTitle.textContent = `กำลังเปิดกล่อง #${targetId}...`;
+      stageDesc.textContent = "รอสักครู่ กำลังดึงภาพจากคอลเลกชัน";
+
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      boxVisual.classList.remove("shaking");
+
+      const metaUrls = [
+        ...toGatewayUrls(`${REVEALED_CID}/${targetId}.json`),
+        ...toGatewayUrls(`${REVEALED_CID}/${targetId}`)
+      ];
+      const meta = await fetchJsonWithFallback(metaUrls);
+
+      let candidateImgs = [];
+      if (meta && (meta.image || meta.image_url || meta.animation_url)) {
+        candidateImgs = toGatewayUrls(meta.image || meta.image_url || meta.animation_url);
+      } else {
+        candidateImgs = [
+          ...toGatewayUrls(`${REVEALED_CID}/${targetId}.png`),
+          ...toGatewayUrls(`${REVEALED_CID}/${targetId}.jpg`),
+          ...toGatewayUrls(`${REVEALED_CID}/${targetId}.webp`),
+          ...toGatewayUrls(`${REVEALED_CID}/${targetId}`)
+        ];
+      }
+
+      const resolvedImg = await findWorkingImageUrl(candidateImgs);
+      const finalTitle = (meta && meta.name) ? meta.name : `Pastel Cosmos #${targetId}`;
+      const finalDesc = (meta && meta.description)
+        ? meta.description
+        : "เปิดกล่องสำเร็จแล้ว! สามารถกดดูรายละเอียดเพิ่มเติมบน OpenSea ได้เลย";
+
+      boxVisual.textContent = "🌟";
+      stageTitle.textContent = `เปิดกล่อง #${targetId} สำเร็จแล้ว!`;
+      stageDesc.textContent = "เปิดภาพในหน้าต่าง Popup แล้ว";
+      openBoxBtn.textContent = "🖼️ เปิดดู Popup อีกครั้ง";
+      openBoxBtn.disabled = false;
+
+      openPopup({
+        title: finalTitle,
+        desc: finalDesc,
+        imgSrc: resolvedImg,
+        openseaUrl: itemOpenseaUrl
+      });
+    }
+
+    async function ensureBscNetwork() {
+      const currentChainId = await window.ethereum.request({ method: "eth_chainId" });
+      if (currentChainId.toLowerCase() !== BSC_CHAIN_ID_HEX) {
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: BSC_CHAIN_ID_HEX }]
+          });
+        } catch (switchError) {
+          if (switchError.code === 4902) {
+            await window.ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: BSC_CHAIN_ID_HEX,
+                chainName: "BNB Smart Chain",
+                nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+                rpcUrls: ["https://bsc-dataseed.binance.org/"],
+                blockExplorerUrls: ["https://bscscan.com/"]
+              }]
+            });
+          } else {
+            throw switchError;
+          }
+        }
+      }
+    }
+
+    async function refreshContractInfo() {
+      try {
+        const readProvider = provider || new ethers.JsonRpcProvider("https://bsc-dataseed.binance.org/");
+        const readContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, readProvider);
+
+        const [price, minted, enabled] = await Promise.all([
+          readContract.mintPrice().catch(() => DEFAULT_PRICE_WEI),
+          readContract.totalSupply().catch(() => null),
+          readContract.publicMintEnabled().catch(() => true)
+        ]);
+
+        unitPriceWei = BigInt(price);
+        updateCostDisplay();
+        updateSaleBadge(enabled);
+
+        if (minted !== null) {
+          const mintedNum = Number(minted);
+          supplyText.textContent = `${mintedNum} / ${MAX_SUPPLY}`;
+          const pct = Math.min(100, Math.max(0, (mintedNum / MAX_SUPPLY) * 100));
+          supplyBar.style.width = `${pct}%`;
+        }
+      } catch (_) {}
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        setStatus("ไม่พบกระเป๋า Web3 (เช่น Rabby Wallet หรือ MetaMask) ในเบราว์เซอร์นี้", "error");
+        return;
+      }
+
+      try {
+        setStatus("กำลังเชื่อมต่อกระเป๋าและตรวจสอบเครือข่าย BNB Smart Chain...");
+        await ensureBscNetwork();
+
+        provider = new ethers.BrowserProvider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = await provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+        const addr = await signer.getAddress();
+        const shortAddr = `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+        connectBtn.textContent = `เชื่อมต่อแล้ว: ${shortAddr}`;
+
+        await refreshContractInfo();
+        mintBtn.disabled = !isMintOpen;
+        setStatus(`พร้อมกด Mint ด้วยกระเป๋า ${shortAddr}`, "success");
+      } catch (err) {
+        setStatus(`เชื่อมต่อไม่สำเร็จ: ${err.shortMessage || err.message}`, "error");
+      }
+    }
+
+    async function handleMint() {
+      if (!contract || !signer) {
+        await connectWallet();
+        if (!contract) return;
+      }
+
+      try {
+        await ensureBscNetwork();
+        const totalValue = unitPriceWei * BigInt(quantity);
+
+        mintBtn.disabled = true;
+        resultBox.style.display = "none";
+        setStatus(`กรุณายืนยันธุรกรรม Mint ${quantity} ชิ้น (${ethers.formatEther(totalValue)} BNB) ในกระเป๋า...`);
+
+        const tx = await contract[MINT_FUNCTION_NAME](quantity, { value: totalValue });
+        setStatus(`ส่งธุรกรรมแล้ว กำลังรอการยืนยันบนบล็อกเชน... Tx: ${tx.hash}`);
+
+        await tx.wait();
+        await refreshContractInfo();
+
+        const readProvider = provider || new ethers.JsonRpcProvider("https://bsc-dataseed.binance.org/");
+        const readContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, readProvider);
+        const latestSupply = await readContract.totalSupply().catch(() => null);
+
+        if (latestSupply !== null && Number(latestSupply) >= 1) {
+          const endId = Number(latestSupply);
+          const startId = Math.max(1, endId - quantity + 1);
+          const ids = [];
+          for (let i = startId; i <= endId; i++) ids.push(i);
+
+          openseaItemLink.href = `https://opensea.io/assets/bsc/${CONTRACT_ADDRESS}/${endId}`;
+          showMysteryBoxReady(ids);
+        } else {
+          openseaItemLink.href = "https://opensea.io/collection/pastel-cosmos";
+          showMysteryBoxReady([1]);
+        }
+
+        resultBox.style.display = "block";
+        mintBtn.disabled = !isMintOpen;
+        setStatus(`Mint สำเร็จ! กดเปิดกล่องด้านบนเพื่อดูภาพแบบ Popup ได้เลย — Tx: ${tx.hash}`, "success");
+      } catch (err) {
+        mintBtn.disabled = !isMintOpen;
+        setStatus(`Mint ไม่สำเร็จ: ${err.shortMessage || err.message}`, "error");
+      }
+    }
+
+    document.getElementById("decBtn").addEventListener("click", () => {
+      if (quantity > 1) {
+        quantity -= 1;
+        updateCostDisplay();
+      }
+    });
+
+    document.getElementById("incBtn").addEventListener("click", () => {
+      if (quantity < MAX_PER_TX) {
+        quantity += 1;
+        updateCostDisplay();
+      }
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        quantity = Number(btn.dataset.qty);
+        updateCostDisplay();
+      });
+    });
+
+    openBoxBtn.addEventListener("click", playOpenBoxAndShowPopup);
+    closePopupBtn.addEventListener("click", closePopup);
+    popupOkBtn.addEventListener("click", closePopup);
+    revealPopup.addEventListener("click", (e) => {
+      if (e.target === revealPopup) closePopup();
+    });
+
+    connectBtn.addEventListener("click", connectWallet);
+    mintBtn.addEventListener("click", handleMint);
+
+    updateCostDisplay();
+    refreshContractInfo();
+  </script>
+</body>
+</html>
