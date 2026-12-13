@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pastel Cosmos — Public Mint (BNB Chain)</title>
+  <title>Pastel Cosmos — Mystery Box Mint</title>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <style>
     :root {
@@ -55,7 +55,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 14px;
     }
 
@@ -72,20 +72,20 @@
       font-weight: 700;
     }
 
-    .live-pill {
+    .pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 5px;
+      padding: 5px 10px;
       border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
       background: rgba(142, 245, 216, 0.12);
       border: 1px solid rgba(142, 245, 216, 0.3);
       color: var(--mint);
-      font-size: 12px;
-      font-weight: 600;
     }
 
-    .live-pill.paused {
+    .pill.paused {
       background: rgba(255, 123, 156, 0.14);
       border-color: rgba(255, 123, 156, 0.35);
       color: var(--danger);
@@ -105,7 +105,92 @@
       color: var(--muted);
       font-size: 14px;
       line-height: 1.55;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+    }
+
+    /* กล่องสุ่ม & โชว์ภาพหลังเปิดกล่อง */
+    .box-stage {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .mystery-visual {
+      width: 136px;
+      height: 136px;
+      margin: 0 auto 12px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(255, 156, 227, 0.24), rgba(184, 164, 255, 0.24), rgba(142, 245, 216, 0.22));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 56px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s ease;
+    }
+
+    .mystery-visual.shaking {
+      animation: boxShake 0.32s infinite ease-in-out;
+    }
+
+    @keyframes boxShake {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-7deg) scale(1.06); }
+      50% { transform: rotate(7deg) scale(1.08); }
+      75% { transform: rotate(-5deg) scale(1.05); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    .revealed-img {
+      display: none;
+      width: 176px;
+      height: 176px;
+      margin: 0 auto 12px;
+      border-radius: 20px;
+      object-fit: cover;
+      border: 2px solid rgba(142, 245, 216, 0.55);
+      box-shadow: 0 14px 36px rgba(142, 245, 216, 0.18);
+      animation: popIn 0.38s ease;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.84); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .stage-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .stage-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .btn-open-box {
+      display: none;
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--pink), var(--lav));
+      color: #161024;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-open-box:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     .progress-box {
@@ -202,10 +287,6 @@
       cursor: pointer;
     }
 
-    .qty-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-    }
-
     .qty-num {
       font-size: 18px;
       font-weight: 700;
@@ -262,10 +343,6 @@
       transition: transform 0.12s ease, opacity 0.15s ease;
     }
 
-    .btn:active {
-      transform: scale(0.99);
-    }
-
     .btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -291,13 +368,8 @@
       min-height: 20px;
     }
 
-    .status.success {
-      color: var(--mint);
-    }
-
-    .status.error {
-      color: var(--danger);
-    }
+    .status.success { color: var(--mint); }
+    .status.error { color: var(--danger); }
 
     .result-link {
       display: none;
@@ -315,10 +387,6 @@
       text-decoration: none;
     }
 
-    .result-link a:hover {
-      text-decoration: underline;
-    }
-
     .links {
       margin-top: 18px;
       padding-top: 14px;
@@ -332,21 +400,25 @@
       color: var(--pink);
       text-decoration: none;
     }
-
-    .links a:hover {
-      text-decoration: underline;
-    }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="top-bar">
       <div class="badge">BNB SMART CHAIN</div>
-      <div class="live-pill" id="livePill">● CHECKING STATUS</div>
+      <div class="pill" id="livePill">● CHECKING</div>
     </div>
 
     <h1>Pastel Cosmos</h1>
-    <p class="subtitle">กด Mint กล่องสุ่มคอลเลกชัน Pastel Cosmos บนเครือข่าย BNB Smart Chain ราคา 0.0005 BNB ต่อชิ้น</p>
+    <p class="subtitle">กด Mint แล้วรับกล่องสุ่ม กดเปิดกล่องเล่นจบแล้วโชว์ภาพชิ้นงานทันที (0.0005 BNB / ชิ้น)</p>
+
+    <div class="box-stage">
+      <div class="mystery-visual" id="mysteryBoxIcon">🎁</div>
+      <img class="revealed-img" id="revealedImg" alt="Pastel Cosmos NFT" />
+      <div class="stage-title" id="stageTitle">กล่องสุ่ม Pastel Cosmos</div>
+      <div class="stage-desc" id="stageDesc">กด Mint เพื่อรับกล่องสุ่ม แล้วกดเปิดกล่องเพื่อดูภาพ</div>
+      <button class="btn-open-box" id="openBoxBtn" type="button">✨ เปิดกล่องสุ่มเลย</button>
+    </div>
 
     <div class="progress-box">
       <div class="progress-header">
@@ -395,7 +467,7 @@
 
     <div class="status" id="statusText">พร้อมเชื่อมต่อกระเป๋าบนเครือข่าย BNB Smart Chain</div>
     <div class="result-link" id="resultBox">
-      Mint สำเร็จแล้ว! <a id="openseaItemLink" href="https://opensea.io/collection/pastel-cosmos" target="_blank" rel="noopener">เปิดดูชิ้นงานบน OpenSea ↗</a>
+      ดูไอเทมบน OpenSea: <a id="openseaItemLink" href="https://opensea.io/collection/pastel-cosmos" target="_blank" rel="noopener">เปิดดูบน OpenSea ↗</a>
     </div>
 
     <div class="links">
@@ -406,8 +478,10 @@
 
   <script>
     const CONTRACT_ADDRESS = "0x6D6B3C8884174eb19afE7Da4396d8333a7C4552F";
+    const METADATA_CID = "bafybeichpe33rwox4dm65simjz5jej65b5pow6yb3iwpobmyxam7mn65ka";
+    const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
     const BSC_CHAIN_ID_HEX = "0x38";
-    const DEFAULT_PRICE_WEI = 500000000000000n; // 0.0005 BNB
+    const DEFAULT_PRICE_WEI = 500000000000000n;
     const MAX_SUPPLY = 200;
     const MAX_PER_TX = 10;
     const MINT_FUNCTION_NAME = "mint";
@@ -425,8 +499,14 @@
     let quantity = 1;
     let unitPriceWei = DEFAULT_PRICE_WEI;
     let isMintOpen = true;
+    let mintedTokenIds = [];
 
     const livePill = document.getElementById("livePill");
+    const mysteryBoxIcon = document.getElementById("mysteryBoxIcon");
+    const revealedImg = document.getElementById("revealedImg");
+    const stageTitle = document.getElementById("stageTitle");
+    const stageDesc = document.getElementById("stageDesc");
+    const openBoxBtn = document.getElementById("openBoxBtn");
     const supplyText = document.getElementById("supplyText");
     const supplyBar = document.getElementById("supplyBar");
     const priceText = document.getElementById("priceText");
@@ -438,6 +518,14 @@
     const resultBox = document.getElementById("resultBox");
     const openseaItemLink = document.getElementById("openseaItemLink");
     const presetBtns = document.querySelectorAll(".preset-btn");
+
+    function toHttpUrl(uri) {
+      if (!uri) return "";
+      if (uri.startsWith("ipfs://")) {
+        return IPFS_GATEWAY + uri.replace("ipfs://", "").replace(/^ipfs\//, "");
+      }
+      return uri;
+    }
 
     function setStatus(msg, type = "") {
       statusText.textContent = msg;
@@ -462,14 +550,66 @@
     function updateSaleBadge(enabled) {
       isMintOpen = Boolean(enabled);
       if (isMintOpen) {
-        livePill.textContent = "● PUBLIC MINT OPEN";
-        livePill.className = "live-pill";
+        livePill.textContent = "● OPEN";
+        livePill.className = "pill";
       } else {
-        livePill.textContent = "● MINT PAUSED";
-        livePill.className = "live-pill paused";
+        livePill.textContent = "● PAUSED";
+        livePill.className = "pill paused";
       }
       if (signer) {
         mintBtn.disabled = !isMintOpen;
+      }
+    }
+
+    function showMysteryBoxReady(tokenIds) {
+      mintedTokenIds = tokenIds;
+      revealedImg.style.display = "none";
+      mysteryBoxIcon.style.display = "flex";
+      mysteryBoxIcon.classList.remove("shaking");
+      mysteryBoxIcon.textContent = "🎁";
+      stageTitle.textContent = `ได้รับกล่องสุ่ม #${tokenIds.join(", #")}`;
+      stageDesc.textContent = "กดปุ่มด้านล่างเพื่อเปิดกล่องและดูภาพทันที";
+      openBoxBtn.disabled = false;
+      openBoxBtn.textContent = "✨ เปิดกล่องสุ่มเลย";
+      openBoxBtn.style.display = "block";
+    }
+
+    async function playOpenBoxAndShowImage() {
+      if (!mintedTokenIds.length) return;
+      const targetId = mintedTokenIds[0];
+
+      openBoxBtn.disabled = true;
+      openBoxBtn.textContent = "กำลังเปิดกล่อง...";
+      mysteryBoxIcon.classList.add("shaking");
+      stageTitle.textContent = `กำลังเปิดกล่อง #${targetId}...`;
+      stageDesc.textContent = "รอสักครู่ กำลังสุ่มเปิดภาพจากคอลเลกชัน";
+
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      mysteryBoxIcon.classList.remove("shaking");
+
+      try {
+        const metaUrl = `${IPFS_GATEWAY}${METADATA_CID}/${targetId}.json`;
+        const res = await fetch(metaUrl);
+        if (!res.ok) {
+          throw new Error("ไม่พบไฟล์ Metadata ใน IPFS");
+        }
+        const meta = await res.json();
+        const imgUrl = toHttpUrl(meta.image || meta.image_url || "");
+
+        mysteryBoxIcon.style.display = "none";
+        if (imgUrl) {
+          revealedImg.src = imgUrl;
+          revealedImg.style.display = "block";
+        }
+        stageTitle.textContent = meta.name || `Pastel Cosmos #${targetId}`;
+        stageDesc.textContent = meta.description || "เปิดกล่องสำเร็จแล้ว!";
+        openBoxBtn.style.display = "none";
+      } catch (_) {
+        mysteryBoxIcon.textContent = "🌟";
+        stageTitle.textContent = `เปิดกล่อง #${targetId} สำเร็จแล้ว!`;
+        stageDesc.textContent = "กดลิงก์ด้านล่างเพื่อดูชิ้นงานบน OpenSea ได้เลย";
+        openBoxBtn.style.display = "none";
       }
     }
 
@@ -521,9 +661,7 @@
           const pct = Math.min(100, Math.max(0, (mintedNum / MAX_SUPPLY) * 100));
           supplyBar.style.width = `${pct}%`;
         }
-      } catch (_) {
-        // คงค่าเริ่มต้นไว้หาก RPC ช้า
-      }
+      } catch (_) {}
     }
 
     async function connectWallet() {
@@ -547,12 +685,7 @@
 
         await refreshContractInfo();
         mintBtn.disabled = !isMintOpen;
-        setStatus(
-          isMintOpen
-            ? `พร้อมกด Mint ด้วยกระเป๋า ${shortAddr}`
-            : "ขณะนี้สถานะ Public Mint บน Contract ยังปิดอยู่",
-          isMintOpen ? "success" : "error"
-        );
+        setStatus(`พร้อมกด Mint ด้วยกระเป๋า ${shortAddr}`, "success");
       } catch (err) {
         setStatus(`เชื่อมต่อไม่สำเร็จ: ${err.shortMessage || err.message}`, "error");
       }
@@ -583,14 +716,21 @@
         const latestSupply = await readContract.totalSupply().catch(() => null);
 
         if (latestSupply !== null && Number(latestSupply) >= 1) {
-          openseaItemLink.href = `https://opensea.io/assets/bsc/${CONTRACT_ADDRESS}/${Number(latestSupply)}`;
+          const endId = Number(latestSupply);
+          const startId = Math.max(1, endId - quantity + 1);
+          const ids = [];
+          for (let i = startId; i <= endId; i++) ids.push(i);
+
+          openseaItemLink.href = `https://opensea.io/assets/bsc/${CONTRACT_ADDRESS}/${endId}`;
+          showMysteryBoxReady(ids);
         } else {
           openseaItemLink.href = "https://opensea.io/collection/pastel-cosmos";
+          showMysteryBoxReady([1]);
         }
 
         resultBox.style.display = "block";
         mintBtn.disabled = !isMintOpen;
-        setStatus(`Mint สำเร็จเรียบร้อย! — Tx: ${tx.hash}`, "success");
+        setStatus(`Mint สำเร็จ! กดเปิดกล่องด้านบนเพื่อดูภาพได้เลย — Tx: ${tx.hash}`, "success");
       } catch (err) {
         mintBtn.disabled = !isMintOpen;
         setStatus(`Mint ไม่สำเร็จ: ${err.shortMessage || err.message}`, "error");
@@ -618,6 +758,7 @@
       });
     });
 
+    openBoxBtn.addEventListener("click", playOpenBoxAndShowImage);
     connectBtn.addEventListener("click", connectWallet);
     mintBtn.addEventListener("click", handleMint);
 
